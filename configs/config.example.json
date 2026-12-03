@@ -1,0 +1,30 @@
+{
+  "rpc": {
+    "listen": "tcp://127.0.0.1:17888"
+  },
+  "host": {
+    "enable": false,
+    "binary": "catnipvan-host",
+    "pluginDir": "plugins/native"
+  },
+  "hotReload": true,
+  "bots": [
+    {
+      "botId": "Sandbox",
+      "type": "sandbox",
+      "enable": true,
+      "ignoreSelf": true,
+      "port": 7799
+    }
+  ],
+  "keyword": {
+    "enable": true,
+    "dataDir": "data/keyword"
+  },
+  "txtlex": {
+    "enable": true,
+    "lexDir": "data/txt",
+    "dataDir": "data/txt-store"
+  },
+  "dataDir": "data"
+}

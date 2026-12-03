@@ -1,0 +1,54 @@
+.list-pane {
+  width: var(--list-w);
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex-shrink: 0;
+}
+
+.list-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.list-search input {
+  flex: 1;
+  border: none;
+  background: var(--bg);
+  padding: 5px 8px;
+}
+
+.search-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.list-toolbar {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 6px;
+}
+
+.list-items {
+  list-style: none;
+  overflow: auto;
+  flex: 1;
+}
+
+.list-items .list-item {
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.list-empty {
+  padding: 12px;
+  font-size: 12px;
+}

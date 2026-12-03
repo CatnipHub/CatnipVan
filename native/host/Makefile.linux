@@ -1,0 +1,80 @@
+# Build catnipvan-host for Linux using taviso/loadlibrary (Win32 PE → Linux).
+# Requires: gcc-multilib g++-multilib libc6-dev-i386 (or Fedora glibc-devel.i686)
+#
+#   make -f Makefile.linux
+#   → out/catnipvan-host (32-bit ELF; loads Win32 stdcall MengC DLLs)
+#
+# XLZ (.NET) is NOT supported on this path.
+
+ROOT := $(abspath .)
+TP   := $(ROOT)/third_party/loadlibrary
+OUT  := $(ROOT)/out
+OBJ  := $(OUT)/obj
+
+CXX ?= g++
+CC  ?= gcc
+
+ARCH_FLAGS := -m32 -march=i686
+CPPFLAGS := -D_GNU_SOURCE -DCATNIPVAN_USE_LOADLIBRARY \
+	-I$(ROOT)/include -I$(ROOT)/src \
+	-I$(TP) -I$(TP)/include -I$(TP)/peloader -I$(TP)/log -I$(TP)/intercept/include
+CFLAGS   := $(ARCH_FLAGS) -O2 -g -std=gnu99 -fshort-wchar -fno-omit-frame-pointer -Wall
+CXXFLAGS := $(ARCH_FLAGS) -O2 -g -std=c++17 -fno-omit-frame-pointer -Wall -Wno-unused-parameter
+LDFLAGS  := $(ARCH_FLAGS) -pthread
+LDLIBS   := -ldl -lrt -lm
+
+HOST_SRCS := \
+	src/main.cpp \
+	src/ipc.cpp \
+	src/util.cpp \
+	src/mc_engine.cpp \
+	src/mc_api.cpp \
+	src/mc_api_generated.cpp \
+	src/xlz_engine.cpp \
+	src/xlz_api.cpp \
+	src/winload_linux.cpp
+
+# Skip MSVC-only CLR unit on Linux
+HOST_OBJS := $(patsubst src/%.cpp,$(OBJ)/host/%.o,$(HOST_SRCS))
+
+PE_C := $(wildcard $(TP)/peloader/*.c) \
+	$(filter-out $(TP)/peloader/winapi/Exception_x64.c,$(wildcard $(TP)/peloader/winapi/*.c)) \
+	$(TP)/peloader/winapi/Exception_x86.c \
+	$(TP)/log/log.c
+
+PE_OBJS := $(patsubst $(TP)/%.c,$(OBJ)/pe/%.o,$(PE_C))
+
+DISASM_C := $(wildcard $(TP)/intercept/libdisasm/*.c)
+DISASM_OBJS := $(patsubst $(TP)/%.c,$(OBJ)/pe/%.o,$(DISASM_C))
+
+HOOK_OBJS := $(OBJ)/pe/intercept/src/hook_x86.o
+
+.PHONY: all clean check-multilib
+all: check-multilib $(OUT)/catnipvan-host
+
+check-multilib:
+	@echo 'int main(){return 0;}' | $(CC) $(ARCH_FLAGS) -x c - -o /tmp/catnipvan_m32_check 2>/dev/null \
+		|| (echo "ERROR: need 32-bit toolchain (gcc-multilib / libc6-dev-i386)" >&2; exit 1)
+	@rm -f /tmp/catnipvan_m32_check
+
+$(OUT)/catnipvan-host: $(HOST_OBJS) $(PE_OBJS) $(DISASM_OBJS) $(HOOK_OBJS)
+	@mkdir -p $(OUT)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+	@echo "built $@"
+
+$(OBJ)/host/%.o: src/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+
+$(OBJ)/pe/%.o: $(TP)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(OBJ)/pe/intercept/src/hook_x86.o: $(TP)/intercept/src/hook_x86.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(TP)/intercept/libdisasm -c $< -o $@
+
+$(DISASM_OBJS): CPPFLAGS += -DHAVE_CONFIG_H -I$(TP)/intercept/libdisasm
+
+clean:
+	rm -rf $(OUT)

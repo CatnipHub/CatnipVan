@@ -1,0 +1,18 @@
+{
+  "plugins": [
+    {
+      "file": "mc_example.dll",
+      "engine": "mc",
+      "bots": ["QQBot"],
+      "qq": "123456789",
+      "nick": "溯光"
+    },
+    {
+      "file": "xlz_example.dll",
+      "engine": "xlz",
+      "bots": ["QQBot"],
+      "qq": "123456789",
+      "dataDir": "data/xlz-plugin"
+    }
+  ]
+}

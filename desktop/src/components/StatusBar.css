@@ -1,0 +1,71 @@
+.status-bar {
+  height: var(--status-h);
+  background: var(--accent);
+  color: var(--text-bright);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.status-left {
+  display: flex;
+  gap: 2px;
+}
+
+.status-nav {
+  padding: 2px 6px;
+  opacity: 0.85;
+}
+
+.status-nav:hover,
+.status-nav.active {
+  background: rgba(0, 0, 0, 0.12);
+  opacity: 1;
+}
+
+.status-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+}
+
+.conn-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.conn-dot.ok {
+  background: #89d185;
+}
+
+.conn-dot.pending {
+  background: #dcdcaa;
+}
+
+.conn-dot.err {
+  background: #f48771;
+}
+
+.status-sync {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  color: var(--text-bright);
+}
+
+.status-sync:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.status-sync:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

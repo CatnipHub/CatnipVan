@@ -1,0 +1,29 @@
+.nav-sidebar {
+  width: var(--nav-w);
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  flex-shrink: 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  color: var(--text);
+  text-align: left;
+  border-left: 2px solid transparent;
+}
+
+.nav-item:hover {
+  background: var(--sidebar-hover);
+}
+
+.nav-item.active {
+  background: var(--editor);
+  border-left-color: var(--accent);
+  color: var(--text-bright);
+}

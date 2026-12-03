@@ -1,0 +1,180 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-go:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            goos: linux
+            goarch: amd64
+            artifact: catnipvand-linux-amd64
+          - os: windows-2022
+            goos: windows
+            goarch: amd64
+            artifact: catnipvand-windows-amd64.exe
+          - os: macos-14
+            goos: darwin
+            goarch: arm64
+            artifact: catnipvand-darwin-arm64
+          - os: macos-14
+            goos: darwin
+            goarch: amd64
+            artifact: catnipvand-darwin-amd64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Test
+        run: go test ./...
+      - name: Build catnipvand
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w" -o "dist/${{ matrix.artifact }}" ./cmd/catnipvand
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  build-host-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build catnipvan-host (Win32)
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File native/host/build.ps1
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          if (Test-Path native/host/out/catnipvan-host.exe) {
+            Copy-Item native/host/out/catnipvan-host.exe dist/catnipvan-host.exe
+          } elseif (Test-Path native/host/build/catnipvan-host.exe) {
+            Copy-Item native/host/build/catnipvan-host.exe dist/catnipvan-host.exe
+          } else {
+            Get-ChildItem -Recurse native/host -Filter catnipvan-host.exe | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName dist/catnipvan-host.exe }
+          }
+          if (-not (Test-Path dist/catnipvan-host.exe)) { throw "catnipvan-host.exe not produced" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catnipvan-host-win32
+          path: dist/catnipvan-host.exe
+
+  build-host-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install multilib
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib g++-multilib libc6-dev-i386
+      - name: Build catnipvan-host (Linux loadlibrary)
+        run: make -C native/host -f Makefile.linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catnipvan-host-linux-i386
+          path: native/host/out/catnipvan-host
+
+  build-desktop:
+    needs: [build-go, build-host-windows, build-host-linux]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            go_artifact: catnipvand-linux-amd64
+            host_artifact: catnipvan-host-linux-i386
+          - os: windows-2022
+            platform: win
+            go_artifact: catnipvand-windows-amd64.exe
+            host_artifact: catnipvan-host-win32
+          - os: macos-14
+            platform: mac
+            go_artifact: catnipvand-darwin-arm64
+            host_artifact: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.go_artifact }}
+          path: desktop/resources/bin
+      - name: Fetch native host
+        if: matrix.host_artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.host_artifact }}
+          path: desktop/resources/bin
+      - name: Stage binaries
+        shell: bash
+        run: |
+          mkdir -p desktop/resources/bin
+          ls -la desktop/resources/bin
+          cp configs/config.example.json desktop/resources/config.example.json
+      - name: Install & build
+        working-directory: desktop
+        run: |
+          npm ci || npm install
+          npm run build
+          npx --yes electron-builder --${{ matrix.platform }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatnipVan-${{ matrix.platform }}
+          path: |
+            desktop/dist/*.zip
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.exe
+            desktop/release/*.*
+
+  publish:
+    needs: [build-desktop, build-go, build-host-windows, build-host-linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Pack checksums
+        run: |
+          mkdir -p release
+          find artifacts -type f -print0 | while IFS= read -r -d '' f; do
+            base=$(basename "$f")
+            cp "$f" "release/$base"
+          done
+          cd release && sha256sum * > SHA256SUMS || shasum -a 256 * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          body: |
+            ## CatnipVan ${{ github.ref_name }}
+
+            - **Windows**: full package (`catnipvand` + Electron GUI + Win32 `catnipvan-host` for MC/XLZ)
+            - **Linux**: `catnipvand` + Electron GUI + i386 `catnipvan-host` (MC via taviso/loadlibrary; no XLZ)
+            - **macOS**: `catnipvand` + Electron GUI (no native host)
+
+            Third-party MengChen / XiaoLiZi plugin DLLs and SDKs are **not** bundled; place them under `plugins/native` yourself.

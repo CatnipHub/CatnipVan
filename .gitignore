@@ -1,4 +1,29 @@
-node_modules/
+# Binaries
+/bin/
+*.exe
+*.dll
+*.so
+*.dylib
+/vanbotd
+/dist/
+/desktop/dist/
+/desktop/out/
+/desktop/node_modules/
+/native/host/build/
+/native/host/out/
+/tmp/
+
+# Data & local config
+/data/
+config.json
 *.log
+
+# IDE / OS
+.idea/
+.vscode/
 .DS_Store
+*.swp
 Thumbs.db
+
+# Go
+vendor/

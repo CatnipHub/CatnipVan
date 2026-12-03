@@ -1,0 +1,35 @@
+.activity-bar {
+  width: var(--activity-w);
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.bot-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bot-avatar:hover {
+  border-color: var(--muted);
+}
+
+.bot-avatar.active {
+  background: var(--accent);
+  border-color: var(--accent-dim);
+  color: var(--text-bright);
+}

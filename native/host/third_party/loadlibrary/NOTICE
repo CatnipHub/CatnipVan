@@ -1,0 +1,4 @@
+This directory vendors code from https://github.com/taviso/loadlibrary
+(Copyright Tavis Ormandy and contributors), licensed under GPL-2.0-or-later
+as stated in the source headers. Used by CatnipVan's optional Linux PE loader
+path for native Win32 (MengC) plugin DLLs.

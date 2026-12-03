@@ -1,0 +1,162 @@
+:root {
+  --bg: #1e1e1e;
+  --editor: #252526;
+  --sidebar: #2d2d2d;
+  --sidebar-hover: #37373d;
+  --accent: #b03e54;
+  --accent-dim: #8f3345;
+  --text: #cccccc;
+  --text-bright: #ffffff;
+  --muted: #858585;
+  --border: #3c3c3c;
+  --titlebar-h: 30px;
+  --activity-w: 48px;
+  --nav-w: 220px;
+  --list-w: 280px;
+  --status-h: 22px;
+  --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--text-bright);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  outline: none;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 120px;
+  padding: 8px;
+  width: 100%;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 8px 12px 4px;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.list-item:hover {
+  background: var(--sidebar-hover);
+}
+
+.list-item.active {
+  background: var(--editor);
+  border-left-color: var(--accent);
+  color: var(--text-bright);
+}
+
+.editor-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--editor);
+}
+
+.detail-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 12px 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error-text {
+  color: #f48771;
+  font-size: 12px;
+  padding: 8px 12px;
+}
+
+.btn-primary {
+  padding: 4px 12px;
+  background: var(--accent);
+  color: var(--text-bright);
+  border: 1px solid var(--accent-dim);
+}
+
+.btn-primary:hover {
+  background: var(--accent-dim);
+}
+
+.btn-ghost {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+}
+
+.btn-ghost:hover {
+  background: var(--sidebar-hover);
+}
+
+.mono {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-size: 12px;
+}

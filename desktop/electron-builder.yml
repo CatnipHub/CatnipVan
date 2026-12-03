@@ -1,0 +1,35 @@
+appId: asia.ziyi.catnipvan
+productName: CatnipVan
+copyright: Copyright AGPL-3.0 Van-Zone
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - assets/**
+  - package.json
+extraResources:
+  - from: resources/bin
+    to: bin
+    filter:
+      - "**/*"
+  - from: resources/config.example.json
+    to: config.example.json
+asar: true
+win:
+  target:
+    - target: zip
+      arch: [x64]
+  artifactName: CatnipVan-win-x64-${version}.${ext}
+linux:
+  target:
+    - AppImage
+    - zip
+  category: Network
+  artifactName: CatnipVan-linux-x64-${version}.${ext}
+mac:
+  target:
+    - zip
+  artifactName: CatnipVan-mac-${version}.${ext}
+  identity: null

@@ -12,7 +12,7 @@
 #include "log.h"
 #include "winexports.h"
 #include "util.h"
-#include "strings.h"
+#include "winstrings.h"
 
 STATIC BOOL WINAPI
 DuplicateHandle(HANDLE hSourceProcessHandle, HANDLE hSourceHandle, HANDLE hTargetProcessHandle, PHANDLE lpTargetHandle,

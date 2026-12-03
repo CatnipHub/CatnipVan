@@ -15,9 +15,19 @@ CXX ?= g++
 CC  ?= gcc
 
 ARCH_FLAGS := -m32 -march=i686
-CPPFLAGS := -D_GNU_SOURCE -DCATNIPVAN_USE_LOADLIBRARY \
+
+# Host C++ must NOT put peloader/ on -I: glibc <string.h> pulls <strings.h>,
+# and a peloader strings.h would shadow the system header.
+HOST_CPPFLAGS := -D_GNU_SOURCE -DCATNIPVAN_USE_LOADLIBRARY \
+	-I$(ROOT)/include -I$(ROOT)/src
+
+PE_CPPFLAGS := -D_GNU_SOURCE -DCATNIPVAN_USE_LOADLIBRARY \
 	-I$(ROOT)/include -I$(ROOT)/src \
 	-I$(TP) -I$(TP)/include -I$(TP)/peloader -I$(TP)/log -I$(TP)/intercept/include
+
+# winload_linux.cpp needs pe_linker.h; include peloader only for that TU.
+WINLOAD_CPPFLAGS := $(PE_CPPFLAGS)
+
 CFLAGS   := $(ARCH_FLAGS) -O2 -g -std=gnu99 -fshort-wchar -fno-omit-frame-pointer -Wall
 CXXFLAGS := $(ARCH_FLAGS) -O2 -g -std=c++17 -fno-omit-frame-pointer -Wall -Wno-unused-parameter
 LDFLAGS  := $(ARCH_FLAGS) -pthread
@@ -31,11 +41,12 @@ HOST_SRCS := \
 	src/mc_api.cpp \
 	src/mc_api_generated.cpp \
 	src/xlz_engine.cpp \
-	src/xlz_api.cpp \
-	src/winload_linux.cpp
+	src/xlz_api.cpp
 
-# Skip MSVC-only CLR unit on Linux
+WINLOAD_SRC := src/winload_linux.cpp
+
 HOST_OBJS := $(patsubst src/%.cpp,$(OBJ)/host/%.o,$(HOST_SRCS))
+WINLOAD_OBJ := $(OBJ)/host/winload_linux.o
 
 PE_C := $(wildcard $(TP)/peloader/*.c) \
 	$(filter-out $(TP)/peloader/winapi/Exception_x64.c,$(wildcard $(TP)/peloader/winapi/*.c)) \
@@ -57,24 +68,28 @@ check-multilib:
 		|| (echo "ERROR: need 32-bit toolchain (gcc-multilib / libc6-dev-i386)" >&2; exit 1)
 	@rm -f /tmp/catnipvan_m32_check
 
-$(OUT)/catnipvan-host: $(HOST_OBJS) $(PE_OBJS) $(DISASM_OBJS) $(HOOK_OBJS)
+$(OUT)/catnipvan-host: $(HOST_OBJS) $(WINLOAD_OBJ) $(PE_OBJS) $(DISASM_OBJS) $(HOOK_OBJS)
 	@mkdir -p $(OUT)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 	@echo "built $@"
 
 $(OBJ)/host/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(HOST_CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+
+$(WINLOAD_OBJ): $(WINLOAD_SRC)
+	@mkdir -p $(dir $@)
+	$(CXX) $(WINLOAD_CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 $(OBJ)/pe/%.o: $(TP)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+	$(CC) $(PE_CPPFLAGS) $(CFLAGS) -c $< -o $@
 
 $(OBJ)/pe/intercept/src/hook_x86.o: $(TP)/intercept/src/hook_x86.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -I$(TP)/intercept/libdisasm -c $< -o $@
+	$(CC) $(PE_CPPFLAGS) $(CFLAGS) -I$(TP)/intercept/libdisasm -c $< -o $@
 
-$(DISASM_OBJS): CPPFLAGS += -DHAVE_CONFIG_H -I$(TP)/intercept/libdisasm
+$(DISASM_OBJS): PE_CPPFLAGS += -DHAVE_CONFIG_H -I$(TP)/intercept/libdisasm
 
 clean:
 	rm -rf $(OUT)

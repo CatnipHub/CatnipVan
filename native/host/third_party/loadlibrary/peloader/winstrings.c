@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include "strings.h"
+#include "winstrings.h"
 
 char *string_from_wchar(const void *wcharbuf, size_t len)
 {

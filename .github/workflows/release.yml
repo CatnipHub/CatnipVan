@@ -32,8 +32,8 @@ jobs:
             artifact: catnipvand-darwin-amd64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           check-latest: true
@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p dist
           go build -trimpath -ldflags "-s -w" -o "dist/${{ matrix.artifact }}" ./cmd/catnipvand
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ${{ matrix.artifact }}
           path: dist/${{ matrix.artifact }}
@@ -55,7 +55,7 @@ jobs:
   build-host-windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build catnipvan-host (Win32)
         shell: pwsh
         run: |
@@ -69,7 +69,7 @@ jobs:
             Get-ChildItem -Recurse native/host -Filter catnipvan-host.exe | Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName dist/catnipvan-host.exe }
           }
           if (-not (Test-Path dist/catnipvan-host.exe)) { throw "catnipvan-host.exe not produced" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: catnipvan-host-win32
           path: dist/catnipvan-host.exe
@@ -77,7 +77,7 @@ jobs:
   build-host-linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install multilib
         run: |
           sudo dpkg --add-architecture i386
@@ -85,7 +85,7 @@ jobs:
           sudo apt-get install -y gcc-multilib g++-multilib libc6-dev-i386
       - name: Build catnipvan-host (Linux loadlibrary)
         run: make -C native/host -f Makefile.linux
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: catnipvan-host-linux-i386
           path: native/host/out/catnipvan-host
@@ -110,19 +110,19 @@ jobs:
             host_artifact: ""
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: desktop/package-lock.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with:
           name: ${{ matrix.go_artifact }}
           path: desktop/resources/bin
       - name: Fetch native host
         if: matrix.host_artifact != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: ${{ matrix.host_artifact }}
           path: desktop/resources/bin
@@ -138,7 +138,7 @@ jobs:
           npm ci || npm install
           npm run build
           npx --yes electron-builder --${{ matrix.platform }} --publish never
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: CatnipVan-${{ matrix.platform }}
           path: |
@@ -152,8 +152,8 @@ jobs:
     needs: [build-desktop, build-go, build-host-windows, build-host-linux]
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with:
           path: artifacts
       - name: Pack checksums

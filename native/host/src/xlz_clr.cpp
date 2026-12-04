@@ -1,5 +1,7 @@
 #include "xlz_clr.h"
+#include "abi.h"
 
+#include <cstdint>
 #include <cstring>
 #include <string>
 

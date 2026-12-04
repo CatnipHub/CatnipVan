@@ -17,6 +17,7 @@
 #define _WINNT_TYPES_H_
 
 #include <string.h>
+#include <stddef.h>
 
 #include "winapi_abi.h"
 
@@ -1122,7 +1123,7 @@ static inline void
 IoSetCompletionRoutine(struct irp *irp, void *routine, void *context,
                        BOOLEAN success, BOOLEAN error, BOOLEAN cancel) {
     struct io_stack_location *irp_sl = IoGetNextIrpStackLocation(irp);
-    irp_sl->completion_routine = routine;
+    irp_sl->completion_routine = (__typeof__(irp_sl->completion_routine))routine;
     irp_sl->context = context;
     irp_sl->control = 0;
     if (success)

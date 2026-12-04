@@ -49,6 +49,19 @@ Limitations on Linux:
 - Plugins that need a full Win32 GUI, COM, or undocumented kernel APIs may fail until the corresponding stubs are added under `peloader/winapi/`.
 - **XLZ .NET plugins will not load.**
 
+## MC API 表生成
+
+`src/mc_api_generated.cpp` 由 `tools/gen_mc_api.py` 根据 `tools/ApiTable.g.cs`（MengCRobot 委托签名）生成，请勿手改：
+
+```bash
+python3 tools/gen_mc_api.py
+```
+
+封送规则与 C# 委托一致（x86 stdcall）：`long`→`int64_t`（栈上 8 字节）、`bool`→`int32_t`（BOOL）、`string`→`const char*`（ANSI）、`byte[]`→`const uint8_t*` + 紧随的长度参数、`ref T`→`void*`。
+
+- 发消息类 API 走 `send_group` / `send_private` / `send_temp`，其余经 `api_call` 交给 Go 桥；Go 侧未实现的 API 会如实返回失败（空串 / 0 / false）。
+- 带 `ref` 输出参数的 API（列表、结构体）目前**不写出参**并返回失败，避免在未知结构布局下写坏插件内存；需要在 Go 侧定义结果结构后再补。
+
 ## IPC (stdio)
 
 **Host → CatnipVan (stdout)**

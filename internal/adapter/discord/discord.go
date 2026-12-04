@@ -42,16 +42,16 @@ type Adapter struct {
 	token   string
 	intents int
 
-	ws            *wsjson.Conn
-	stopped       bool
-	cancel        context.CancelFunc
-	hbCancel      context.CancelFunc
-	lastSeq       *int
-	sessionID     string
-	shouldResume  bool
-	dmCache       map[string]string
-	dmMu          sync.RWMutex
-	reconnDelay   int
+	ws           *wsjson.Conn
+	stopped      bool
+	cancel       context.CancelFunc
+	hbCancel     context.CancelFunc
+	lastSeq      *int
+	sessionID    string
+	shouldResume bool
+	dmCache      map[string]string
+	dmMu         sync.RWMutex
+	reconnDelay  int
 }
 
 func New(botID string, extra map[string]any) (adapter.Adapter, error) {

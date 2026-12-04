@@ -5,8 +5,8 @@ import (
 )
 
 type convertCtx struct {
-	roomID        string
-	liveStreamID  string
+	roomID       string
+	liveStreamID string
 }
 
 func commentToEvent(feed commentFeed, c convertCtx, a *Adapter) {
@@ -16,10 +16,10 @@ func commentToEvent(feed commentFeed, c convertCtx, a *Adapter) {
 		Message: message.Chain{message.Text(feed.Content)},
 		Raw: map[string]any{
 			"platform":        "kuaishou_live",
-			"room_id":           c.roomID,
-			"live_stream_id":    c.liveStreamID,
-			"message_id":        feed.ID,
-			"sender_nickname":   feed.UserName,
+			"room_id":         c.roomID,
+			"live_stream_id":  c.liveStreamID,
+			"message_id":      feed.ID,
+			"sender_nickname": feed.UserName,
 		},
 		PostType:    message.PostGroupMessage,
 		MessageType: "group",

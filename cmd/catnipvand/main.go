@@ -42,15 +42,11 @@ func main() {
 	_ = os.MkdirAll(filepath.Join(cfg.DataDir, "logs"), 0o755)
 
 	rt := runtime.New(cfg, log)
-	if cfg.Keyword.Enable {
-		rt.RegisterPlugin(keyword.New(cfg.Keyword))
-	}
-	if cfg.TxtLex.Enable {
-		rt.RegisterPlugin(txtlex.New(cfg.TxtLex))
-	}
-	if cfg.Host.Enable {
-		rt.RegisterPlugin(hostbridge.New(cfg.Host, log))
-	}
+	rt.CfgPath = *cfgPath
+	// Plugins are always registered; their enable flag is toggled at runtime.
+	rt.RegisterPlugin(keyword.New(cfg.Keyword))
+	rt.RegisterPlugin(txtlex.New(cfg.TxtLex))
+	rt.RegisterPlugin(hostbridge.New(cfg.Host, log))
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

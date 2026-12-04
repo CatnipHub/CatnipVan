@@ -28,12 +28,12 @@ type Adapter struct {
 	adapter.Base
 	extra map[string]any
 
-	mode    string
-	token   string
-	url     string
-	apiURL  string
-	port    int
-	path    string
+	mode   string
+	token  string
+	url    string
+	apiURL string
+	port   int
+	path   string
 
 	mu       sync.Mutex
 	ws       *wsjson.Conn

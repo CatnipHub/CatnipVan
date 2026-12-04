@@ -23,21 +23,21 @@ func init() {
 
 type Adapter struct {
 	adapter.Base
-	mode      string
-	host      string
-	port      int
-	path      string
-	token     string
-	apiBase   string
-	platform  string
-	selfCfg   string
+	mode     string
+	host     string
+	port     int
+	path     string
+	token    string
+	apiBase  string
+	platform string
+	selfCfg  string
 
-	ws        *wsjson.Conn
-	httpSrv   *http.Server
-	stopped   bool
-	cancel    context.CancelFunc
-	hbCancel  context.CancelFunc
-	hbMu      sync.Mutex
+	ws       *wsjson.Conn
+	httpSrv  *http.Server
+	stopped  bool
+	cancel   context.CancelFunc
+	hbCancel context.CancelFunc
+	hbMu     sync.Mutex
 }
 
 func New(botID string, extra map[string]any) (adapter.Adapter, error) {

@@ -8,19 +8,19 @@ import (
 )
 
 const (
-	payloadCSHeartbeat   = 1
-	payloadCSEnterRoom   = 200
-	payloadSCEnterAck    = 300
-	payloadSCFeedPush    = 310
-	compressNone         = 1
-	compressGzip         = 2
+	payloadCSHeartbeat = 1
+	payloadCSEnterRoom = 200
+	payloadSCEnterAck  = 300
+	payloadSCFeedPush  = 310
+	compressNone       = 1
+	compressGzip       = 2
 )
 
 type pbField struct {
-	wire  int
-	value []byte
+	wire   int
+	value  []byte
 	valInt uint64
-	isInt bool
+	isInt  bool
 }
 
 type pbMessage map[int][]pbField
@@ -177,9 +177,9 @@ func encodeHeartbeat(ts int64) []byte {
 }
 
 type socketMessage struct {
-	PayloadType       int
-	CompressionType   int
-	Payload           []byte
+	PayloadType     int
+	CompressionType int
+	Payload         []byte
 }
 
 func decodeSocketMessage(buf []byte) socketMessage {
@@ -215,10 +215,10 @@ func inflatePayload(sm socketMessage) ([]byte, error) {
 }
 
 type commentFeed struct {
-	ID      string
-	UserID  string
+	ID       string
+	UserID   string
 	UserName string
-	Content string
+	Content  string
 }
 
 func decodeCommentFeed(m pbMessage) commentFeed {

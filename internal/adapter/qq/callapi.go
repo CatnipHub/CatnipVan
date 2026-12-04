@@ -110,7 +110,7 @@ func (a *Adapter) dispatchCallAPI(ctx context.Context, action string, params map
 			return nil, fmt.Errorf("qq: kick missing member_openid(s)")
 		}
 		body := map[string]any{
-			"member_openids":            ids,
+			"member_openids":          ids,
 			"add_to_member_blacklist": params["add_to_member_blacklist"],
 		}
 		if body["add_to_member_blacklist"] == nil {
@@ -516,8 +516,8 @@ func (a *Adapter) dispatchGuildAPI(ctx context.Context, action string, params ma
 		return a.openapi(ctx, http.MethodGet, "/channels/"+encPath(paramStr(params, "channel_id")), nil)
 	case "create_dms", "create_direct_session":
 		return a.openapi(ctx, http.MethodPost, "/users/@me/dms", map[string]any{
-			"recipient_id":     paramStr(params, "recipient_id", "user_id"),
-			"source_guild_id":  paramStr(params, "source_guild_id", "guild_id"),
+			"recipient_id":    paramStr(params, "recipient_id", "user_id"),
+			"source_guild_id": paramStr(params, "source_guild_id", "guild_id"),
 		})
 	case "create_channel":
 		return a.openapi(ctx, http.MethodPost, "/guilds/"+encPath(paramStr(params, "guild_id"))+"/channels", params)

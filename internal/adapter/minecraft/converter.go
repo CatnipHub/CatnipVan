@@ -16,12 +16,12 @@ func mcChatToEvent(raw map[string]any, a *Adapter) {
 		text = fmt.Sprint(raw["message"])
 	}
 	ev := &message.Event{
-		UserID:  user,
-		Message: message.Chain{message.Text(text)},
-		Raw:     raw,
-		PostType: message.PostGroupMessage,
+		UserID:      user,
+		Message:     message.Chain{message.Text(text)},
+		Raw:         raw,
+		PostType:    message.PostGroupMessage,
 		MessageType: "group",
-		GroupID: "minecraft",
+		GroupID:     "minecraft",
 	}
 	a.EmitEvent(ev.PostType, ev, a.ComputeCapabilities(ev))
 }

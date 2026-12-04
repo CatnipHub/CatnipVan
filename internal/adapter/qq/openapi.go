@@ -154,7 +154,7 @@ func paramStr(params map[string]any, keys ...string) string {
 	return ""
 }
 
-func muteOpAdd() string   { return "0" }
+func muteOpAdd() string    { return "0" }
 func muteOpUpdate() string { return "1" }
 func muteOpDel() string    { return "2" }
 

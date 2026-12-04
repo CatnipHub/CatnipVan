@@ -57,11 +57,11 @@ func convertQqDispatch(t string, d map[string]any, a *Adapter) {
 		}
 		content, _ := d["content"].(string)
 		ev = &message.Event{
-			UserID:  userID,
-			GroupID: fmt.Sprint(d["group_openid"]),
-			Message: message.Chain{message.Text(content)},
-			Raw:     d,
-			PostType: message.PostGroupMessage,
+			UserID:      userID,
+			GroupID:     fmt.Sprint(d["group_openid"]),
+			Message:     message.Chain{message.Text(content)},
+			Raw:         d,
+			PostType:    message.PostGroupMessage,
 			MessageType: "group",
 		}
 	case "C2C_MESSAGE_CREATE":
@@ -72,10 +72,10 @@ func convertQqDispatch(t string, d map[string]any, a *Adapter) {
 		}
 		content, _ := d["content"].(string)
 		ev = &message.Event{
-			UserID:  userID,
-			Message: message.Chain{message.Text(content)},
-			Raw:     d,
-			PostType: message.PostPrivateMessage,
+			UserID:      userID,
+			Message:     message.Chain{message.Text(content)},
+			Raw:         d,
+			PostType:    message.PostPrivateMessage,
 			MessageType: "private",
 		}
 	default:

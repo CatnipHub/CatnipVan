@@ -35,28 +35,28 @@ var reservedNames = map[string]struct{}{
 
 // Node is a classified lexicon line.
 type Node struct {
-	T      string `json:"t"`
-	Line   int    `json:"line"`
-	Raw    string `json:"raw"`
-	Name   string `json:"name,omitempty"`
+	T      string   `json:"t"`
+	Line   int      `json:"line"`
+	Raw    string   `json:"raw"`
+	Name   string   `json:"name,omitempty"`
 	Args   []string `json:"args,omitempty"`
-	Rest   string `json:"rest,omitempty"`
-	Expr   string `json:"expr,omitempty"`
-	Value  string `json:"value,omitempty"`
-	EndIdx int    `json:"endIdx,omitempty"`
-	Owner  int    `json:"owner,omitempty"`
+	Rest   string   `json:"rest,omitempty"`
+	Expr   string   `json:"expr,omitempty"`
+	Value  string   `json:"value,omitempty"`
+	EndIdx int      `json:"endIdx,omitempty"`
+	Owner  int      `json:"owner,omitempty"`
 }
 
 // Section is a parsed lexicon section.
 type Section struct {
-	Kind         string   `json:"kind"`
-	Type         string   `json:"type"`
-	Name         string   `json:"name"`
-	Line         int      `json:"line"`
-	Body         []Node   `json:"body"`
-	Alternatives []string `json:"alternatives,omitempty"`
+	Kind         string           `json:"kind"`
+	Type         string           `json:"type"`
+	Name         string           `json:"name"`
+	Line         int              `json:"line"`
+	Body         []Node           `json:"body"`
+	Alternatives []string         `json:"alternatives,omitempty"`
 	Patterns     []TriggerPattern `json:"-"`
-	ByLine       map[int]int `json:"-"`
+	ByLine       map[int]int      `json:"-"`
 }
 
 // TriggerPattern is a compiled trigger.
@@ -68,22 +68,22 @@ type TriggerPattern struct {
 
 // Lexicon is a parsed .txt lexicon file.
 type Lexicon struct {
-	Name      string             `json:"name"`
-	File      string             `json:"file"`
-	Sections  []*Section         `json:"sections"`
-	Triggers  []*Section         `json:"-"`
+	Name      string              `json:"name"`
+	File      string              `json:"file"`
+	Sections  []*Section          `json:"sections"`
+	Triggers  []*Section          `json:"-"`
 	Internal  map[string]*Section `json:"-"`
 	Events    map[string]*Section `json:"-"`
-	Total     *Section           `json:"-"`
-	Warnings  []string           `json:"warnings"`
-	LineCount int                `json:"lineCount"`
+	Total     *Section            `json:"-"`
+	Warnings  []string            `json:"warnings"`
+	LineCount int                 `json:"lineCount"`
 }
 
 // MatchResult is a trigger hit.
 type MatchResult struct {
-	Sec       *Section
-	Captures  []string
-	Matched   string
+	Sec      *Section
+	Captures []string
+	Matched  string
 }
 
 func decodeBuffer(buf []byte) string {

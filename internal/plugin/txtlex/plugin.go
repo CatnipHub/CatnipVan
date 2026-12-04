@@ -45,9 +45,6 @@ func New(cfg config.TxtLexConfig) runtime.Plugin {
 func (p *Plugin) Name() string { return "txtlex" }
 
 func (p *Plugin) Start(ctx context.Context, r *runtime.Runtime) error {
-	if !p.cfg.Enable {
-		return nil
-	}
 	p.rt = r
 	if err := p.reloadAll(); err != nil {
 		return err
@@ -70,6 +67,7 @@ func (p *Plugin) Start(ctx context.Context, r *runtime.Runtime) error {
 	p.rt.Bus.On(message.PostNotice, p.onNotice)
 
 	p.registerRPC()
+	p.registerWorkshop()
 	r.Log.Info("txtlex ready", map[string]any{"lexDir": p.cfg.LexDir, "count": len(p.lex)})
 	return nil
 }
@@ -102,6 +100,9 @@ func (p *Plugin) registerRPC() {
 	})
 	rpc.Register("txtlex.get", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		name, _ := params["name"].(string)
+		if !safeLexName(name) {
+			return nil, fmt.Errorf("词库名称不合法")
+		}
 		p.mu.RLock()
 		lx, ok := p.lex[name]
 		p.mu.RUnlock()
@@ -117,8 +118,8 @@ func (p *Plugin) registerRPC() {
 	rpc.Register("txtlex.save", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		name, _ := params["name"].(string)
 		text, _ := params["text"].(string)
-		if name == "" {
-			return nil, fmt.Errorf("name required")
+		if !safeLexName(name) {
+			return nil, fmt.Errorf("词库名称不合法")
 		}
 		if err := os.MkdirAll(p.cfg.LexDir, 0o755); err != nil {
 			return nil, err
@@ -221,7 +222,7 @@ func (p *Plugin) tickLoop(ctx context.Context) {
 			return
 		case now := <-t.C:
 			key := fmt.Sprintf("%d:%d", now.Hour(), now.Minute())
-			if key == p.tick {
+			if key == p.tick || !p.rt.PluginEnabled("txtlex") {
 				continue
 			}
 			p.tick = key
@@ -247,7 +248,7 @@ func (p *Plugin) tickLoop(ctx context.Context) {
 }
 
 func (p *Plugin) onMessage(ev *message.Event) {
-	if ev == nil || ev.PostType == message.PostMessageSent {
+	if ev == nil || ev.PostType == message.PostMessageSent || !p.rt.PluginEnabled("txtlex") {
 		return
 	}
 	p.mu.Lock()
@@ -283,7 +284,7 @@ func (p *Plugin) onMessage(ev *message.Event) {
 }
 
 func (p *Plugin) onNotice(ev *message.Event) {
-	if ev == nil {
+	if ev == nil || !p.rt.PluginEnabled("txtlex") {
 		return
 	}
 	typ, subj := noticeSubject(ev)
@@ -451,7 +452,7 @@ func (p *Plugin) makeEnv(ctx context.Context, ev *message.Event, lx *Lexicon, in
 	builtins := map[string]string{
 		"QQ": ev.UserID, "昵称": info.Nickname, "群号": ev.GroupID, "群名": info.GroupName,
 		"Account": ev.SelfID, "Robot": ev.SelfID, "MsgId": info.MsgID,
-		"消息来源": mapPostType(ev.PostType),
+		"消息来源":  mapPostType(ev.PostType),
 		"AtUin": info.AtUin, "AtName": info.AtName, "OpName": info.Inviter,
 		"引擎目录": p.lexRoot(lx.Name), "上线模式": "Go",
 	}

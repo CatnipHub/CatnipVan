@@ -27,10 +27,10 @@ func init() {
 
 type Adapter struct {
 	adapter.Base
-	roomID   int
-	cookie   string
-	csrf     string
-	uid      int
+	roomID int
+	cookie string
+	csrf   string
+	uid    int
 
 	ws          *websocket.Conn
 	realRoomID  int
@@ -247,7 +247,7 @@ func (a *Adapter) resolveDanmuHost(ctx context.Context, roomID int) (string, str
 	defer res.Body.Close()
 	var out struct {
 		Data struct {
-			Token string `json:"token"`
+			Token    string `json:"token"`
 			HostList []struct {
 				Host string `json:"host"`
 				Port int    `json:"port"`

@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Van-Zone/CatnipVan/internal/capability"
@@ -42,18 +43,18 @@ type MemberInfo struct {
 
 // VMEnv is the execution environment.
 type VMEnv struct {
-	Lex       *Lexicon
-	Store     *LexiconStore
-	IO        VMIO
-	Builtins  map[string]string
-	Masters   []string
-	Caps      capability.Set
-	Text      string
-	Segments  message.Chain
-	Captures  []string
-	Args      []string
-	Random    func() float64
-	Trace     bool
+	Lex      *Lexicon
+	Store    *LexiconStore
+	IO       VMIO
+	Builtins map[string]string
+	Masters  []string
+	Caps     capability.Set
+	Text     string
+	Segments message.Chain
+	Captures []string
+	Args     []string
+	Random   func() float64
+	Trace    bool
 }
 
 // World is per-invocation VM state.
@@ -76,14 +77,14 @@ type World struct {
 
 // RunReport is the VM result summary.
 type RunReport struct {
-	Dispatched bool     `json:"dispatched"`
-	Aborted    bool     `json:"aborted"`
-	Errors     []string `json:"errors"`
-	Unmatched  []string `json:"unmatched"`
+	Dispatched bool             `json:"dispatched"`
+	Aborted    bool             `json:"aborted"`
+	Errors     []string         `json:"errors"`
+	Unmatched  []string         `json:"unmatched"`
 	Missing    []map[string]any `json:"missing"`
-	Steps      int      `json:"steps"`
-	Trace      []int    `json:"trace,omitempty"`
-	Section    string   `json:"section"`
+	Steps      int              `json:"steps"`
+	Trace      []int            `json:"trace,omitempty"`
+	Section    string           `json:"section"`
 }
 
 func newWorld(env VMEnv) *World {
@@ -97,11 +98,11 @@ func newWorld(env VMEnv) *World {
 		env.Random = rand.Float64
 	}
 	return &World{
-		Env:       env,
-		Vars:      make(map[string]string),
-		Missing:   make(map[string]int),
-		Captures:  append([]string{}, env.Captures...),
-		Trace:     nil,
+		Env:      env,
+		Vars:     make(map[string]string),
+		Missing:  make(map[string]int),
+		Captures: append([]string{}, env.Captures...),
+		Trace:    nil,
 	}
 }
 
@@ -448,7 +449,7 @@ func resolveVar(w *World, name string) string {
 		case "ss":
 			return pad2(now.Second())
 		case "周":
-			return "日一二三四五六"[now.Weekday() : now.Weekday()+1]
+			return string([]rune("日一二三四五六")[now.Weekday()])
 		default:
 			return fmt.Sprintf("%s:%s:%s", pad2(now.Hour()), pad2(now.Minute()), pad2(now.Second()))
 		}
@@ -771,71 +772,94 @@ type cmdFn func(ctx context.Context, w *World, node Node, inline bool) (jumpLine
 
 var commands map[string]cmdFn
 
-func initCommands() {
+var cmdOnce sync.Once
+
+func initCommands() { cmdOnce.Do(initCommandsOnce) }
+
+// CommandNames returns the names of all built-in $命令$.
+func CommandNames() map[string]bool {
+	initCommands()
+	out := make(map[string]bool, len(commands))
+	for k := range commands {
+		out[k] = true
+	}
+	return out
+}
+
+func initCommandsOnce() {
 	if commands != nil {
 		return
 	}
 	commands = map[string]cmdFn{
-	"读": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) < 2 {
-			return 0, "", nil
-		}
-		def := strings.Join(n.Args[2:], " ")
-		v, err := w.Env.Store.Read(n.Args[0], n.Args[1], def)
-		return 0, v, err
-	},
-	"写": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) < 2 {
-			return 0, "", nil
-		}
-		err := w.Env.Store.Write(n.Args[0], n.Args[1], strings.Join(n.Args[2:], " "))
-		return 0, "", err
-	},
-	"存在": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) < 2 {
-			return 0, "false", nil
-		}
-		hay, needle := n.Args[0], n.Args[1]
-		if needle == "" {
-			return 0, "false", nil
-		}
-		if hay == needle {
-			return 0, "true", nil
-		}
-		var data any
-		if json.Unmarshal([]byte(hay), &data) == nil {
-			switch t := data.(type) {
-			case []any:
-				for _, x := range t {
-					switch item := x.(type) {
-					case map[string]any:
-						for _, k := range []string{"Uin", "uin", "id"} {
-							if v, ok := item[k]; ok && fmt.Sprint(v) == needle {
+		"读": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) < 2 {
+				return 0, "", nil
+			}
+			def := strings.Join(n.Args[2:], " ")
+			v, err := w.Env.Store.Read(n.Args[0], n.Args[1], def)
+			return 0, v, err
+		},
+		"写": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) < 2 {
+				return 0, "", nil
+			}
+			err := w.Env.Store.Write(n.Args[0], n.Args[1], strings.Join(n.Args[2:], " "))
+			return 0, "", err
+		},
+		"存在": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) < 2 {
+				return 0, "false", nil
+			}
+			hay, needle := n.Args[0], n.Args[1]
+			if needle == "" {
+				return 0, "false", nil
+			}
+			if hay == needle {
+				return 0, "true", nil
+			}
+			var data any
+			if json.Unmarshal([]byte(hay), &data) == nil {
+				switch t := data.(type) {
+				case []any:
+					for _, x := range t {
+						switch item := x.(type) {
+						case map[string]any:
+							for _, k := range []string{"Uin", "uin", "id"} {
+								if v, ok := item[k]; ok && fmt.Sprint(v) == needle {
+									return 0, "true", nil
+								}
+							}
+						default:
+							if fmt.Sprint(x) == needle {
 								return 0, "true", nil
 							}
 						}
-					default:
-						if fmt.Sprint(x) == needle {
-							return 0, "true", nil
-						}
+					}
+				case map[string]any:
+					if _, ok := t[needle]; ok {
+						return 0, "true", nil
 					}
 				}
-			case map[string]any:
-				if _, ok := t[needle]; ok {
+			}
+			for _, part := range regexp.MustCompile(`[\s,，|、]+`).Split(hay, -1) {
+				if part == needle {
 					return 0, "true", nil
 				}
 			}
-		}
-		for _, part := range regexp.MustCompile(`[\s,，|、]+`).Split(hay, -1) {
-			if part == needle {
-				return 0, "true", nil
+			return 0, "false", nil
+		},
+		"删除": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) <= 1 {
+				ok, err := w.Env.Store.DelFile(n.Args[0])
+				if err != nil {
+					return 0, "", err
+				}
+				if ok {
+					return 0, "1", nil
+				}
+				return 0, "0", nil
 			}
-		}
-		return 0, "false", nil
-	},
-	"删除": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) <= 1 {
-			ok, err := w.Env.Store.DelFile(n.Args[0])
+			ok, err := w.Env.Store.Del(n.Args[0], n.Args[1])
 			if err != nil {
 				return 0, "", err
 			}
@@ -843,98 +867,89 @@ func initCommands() {
 				return 0, "1", nil
 			}
 			return 0, "0", nil
-		}
-		ok, err := w.Env.Store.Del(n.Args[0], n.Args[1])
-		if err != nil {
-			return 0, "", err
-		}
-		if ok {
-			return 0, "1", nil
-		}
-		return 0, "0", nil
-	},
-	"键列表": cmdKeyList,
-	"调用":   cmdCall,
-	"回调":   cmdCallback,
-	"中断": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		w.Aborted = true
-		return 0, "", nil
-	},
-	"跳转": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		step, _ := strconv.Atoi(n.Args[0])
-		if step == 0 {
+		},
+		"键列表": cmdKeyList,
+		"调用":  cmdCall,
+		"回调":  cmdCallback,
+		"中断": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			w.Aborted = true
 			return 0, "", nil
-		}
-		return n.Line + step, "", nil
-	},
-	"休眠": cmdSleep,
-	"图片": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		return 0, "±img=" + strings.Join(n.Args, " ") + "±", nil
-	},
-	"图": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		return 0, "±img=" + strings.Join(n.Args, " ") + "±", nil
-	},
-	"艾特": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) == 0 {
-			return 0, "", nil
-		}
-		return 0, "±at=" + n.Args[0] + "±", nil
-	},
-	"艾特全体成员": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		return 0, "±at=all±", nil
-	},
-	"发送": cmdSend,
-	"禁":   cmdMute,
-	"踢":   cmdKick,
-	"撤回": cmdRecall,
-	"访问": cmdHTTPGet,
-	"提交": cmdHTTPPost,
-	"主人": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) == 0 {
-			return 0, "0", nil
-		}
-		for _, m := range w.Env.Masters {
-			if m == n.Args[0] {
-				return 0, "1", nil
+		},
+		"跳转": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			step, _ := strconv.Atoi(n.Args[0])
+			if step == 0 {
+				return 0, "", nil
 			}
-		}
-		return 0, "0", nil
-	},
-	"随机数": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		lo, _ := strconv.Atoi(n.Args[0])
-		hi, _ := strconv.Atoi(n.Args[1])
-		if hi < lo {
-			lo, hi = hi, lo
-		}
-		return 0, strconv.Itoa(lo + int(w.Env.Random()*float64(hi-lo+1))), nil
-	},
-	"替换": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) < 2 {
+			return n.Line + step, "", nil
+		},
+		"休眠": cmdSleep,
+		"图片": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			return 0, "±img=" + strings.Join(n.Args, " ") + "±", nil
+		},
+		"图": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			return 0, "±img=" + strings.Join(n.Args, " ") + "±", nil
+		},
+		"艾特": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) == 0 {
+				return 0, "", nil
+			}
+			return 0, "±at=" + n.Args[0] + "±", nil
+		},
+		"艾特全体成员": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			return 0, "±at=all±", nil
+		},
+		"发送": cmdSend,
+		"禁":  cmdMute,
+		"踢":  cmdKick,
+		"撤回": cmdRecall,
+		"访问": cmdHTTPGet,
+		"提交": cmdHTTPPost,
+		"主人": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) == 0 {
+				return 0, "0", nil
+			}
+			for _, m := range w.Env.Masters {
+				if m == n.Args[0] {
+					return 0, "1", nil
+				}
+			}
+			return 0, "0", nil
+		},
+		"随机数": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			lo, _ := strconv.Atoi(n.Args[0])
+			hi, _ := strconv.Atoi(n.Args[1])
+			if hi < lo {
+				lo, hi = hi, lo
+			}
+			return 0, strconv.Itoa(lo + int(w.Env.Random()*float64(hi-lo+1))), nil
+		},
+		"替换": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) < 2 {
+				return 0, "", nil
+			}
+			src, find := n.Args[0], n.Args[1]
+			rep := strings.Join(n.Args[2:], " ")
+			if find == "" {
+				return 0, src, nil
+			}
+			out := strings.ReplaceAll(src, find, rep)
+			if find == `\n` || find == "n" {
+				out = strings.ReplaceAll(src, "\n", rep)
+			}
+			return 0, out, nil
+		},
+		"取变量": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if len(n.Args) == 0 {
+				return 0, "", nil
+			}
+			return 0, w.Vars[n.Args[0]], nil
+		},
+		"词库重载": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
+			if w.Env.IO != nil {
+				_ = w.Env.IO.Reload(ctx)
+			}
 			return 0, "", nil
-		}
-		src, find := n.Args[0], n.Args[1]
-		rep := strings.Join(n.Args[2:], " ")
-		if find == "" {
-			return 0, src, nil
-		}
-		out := strings.ReplaceAll(src, find, rep)
-		if find == `\n` || find == "n" {
-			out = strings.ReplaceAll(src, "\n", rep)
-		}
-		return 0, out, nil
-	},
-	"取变量": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if len(n.Args) == 0 {
-			return 0, "", nil
-		}
-		return 0, w.Vars[n.Args[0]], nil
-	},
-	"词库重载": func(ctx context.Context, w *World, n Node, inline bool) (int, string, error) {
-		if w.Env.IO != nil {
-			_ = w.Env.IO.Reload(ctx)
-		}
-		return 0, "", nil
-	},
+		},
 	}
 }
 

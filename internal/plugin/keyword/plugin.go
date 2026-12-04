@@ -31,9 +31,6 @@ func New(cfg config.KeywordConfig) runtime.Plugin {
 func (p *Plugin) Name() string { return "keyword" }
 
 func (p *Plugin) Start(ctx context.Context, r *runtime.Runtime) error {
-	if !p.cfg.Enable {
-		return nil
-	}
 	p.rt = r
 	dataDir := p.cfg.DataDir
 	if dataDir == "" {
@@ -53,6 +50,7 @@ func (p *Plugin) Start(ctx context.Context, r *runtime.Runtime) error {
 	p.cancel = cancel
 	p.tasks.restartAll(runCtx)
 	p.registerRPC()
+	p.registerExtraRPC()
 	r.Bus.On(message.PostGroupMessage, p.onMessage)
 	r.Bus.On(message.PostPrivateMessage, p.onMessage)
 	r.Log.Info("keyword ready", map[string]any{"dataDir": dataDir})
@@ -69,8 +67,8 @@ func (p *Plugin) Stop(ctx context.Context) error {
 func (p *Plugin) registerRPC() {
 	rpc.Register("keyword.listLexicons", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		selfID, _ := params["selfId"].(string)
-		if selfID == "" {
-			return nil, fmt.Errorf("selfId required")
+		if !safeSeg(selfID) {
+			return nil, fmt.Errorf("selfId 不合法")
 		}
 		dir := filepath.Join(p.store.root(), selfID, "lexicon")
 		ents, err := os.ReadDir(dir)
@@ -88,16 +86,16 @@ func (p *Plugin) registerRPC() {
 	rpc.Register("keyword.getLexicon", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		selfID, _ := params["selfId"].(string)
 		lexID, _ := params["lexiconId"].(string)
-		if selfID == "" || lexID == "" {
-			return nil, fmt.Errorf("selfId and lexiconId required")
+		if !safeSeg(selfID) || !safeSeg(lexID) {
+			return nil, fmt.Errorf("selfId 或 lexiconId 不合法")
 		}
 		return p.store.loadLex(selfID, lexID)
 	})
 	rpc.Register("keyword.saveLexicon", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		selfID, _ := params["selfId"].(string)
 		lexID, _ := params["lexiconId"].(string)
-		if selfID == "" || lexID == "" {
-			return nil, fmt.Errorf("selfId and lexiconId required")
+		if !safeSeg(selfID) || !safeSeg(lexID) {
+			return nil, fmt.Errorf("selfId 或 lexiconId 不合法")
 		}
 		root := &LexRoot{}
 		raw, ok := params["data"].(map[string]any)
@@ -125,8 +123,8 @@ func (p *Plugin) registerRPC() {
 	})
 	rpc.Register("keyword.listTasks", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		selfID, _ := params["selfId"].(string)
-		if selfID == "" {
-			return nil, fmt.Errorf("selfId required")
+		if !safeSeg(selfID) {
+			return nil, fmt.Errorf("selfId 不合法")
 		}
 		return p.store.readTasks(selfID), nil
 	})
@@ -135,8 +133,8 @@ func (p *Plugin) registerRPC() {
 	})
 	rpc.Register("keyword.saveTasks", func(ctx context.Context, _ *rpc.Server, params map[string]any) (any, error) {
 		selfID, _ := params["selfId"].(string)
-		if selfID == "" {
-			return nil, fmt.Errorf("selfId required")
+		if !safeSeg(selfID) {
+			return nil, fmt.Errorf("selfId 不合法")
 		}
 		list := TaskList{}
 		if w, ok := params["work"].([]any); ok {
@@ -146,12 +144,12 @@ func (p *Plugin) registerRPC() {
 					continue
 				}
 				list.Work = append(list.Work, TaskConfig{
-					BotID:   fmt.Sprint(m["botId"]),
-					GroupID: fmt.Sprint(m["groupId"]),
-					UserID:  fmt.Sprint(m["userId"]),
-					Msg:     fmt.Sprint(m["msg"]),
-					Time:    fmt.Sprint(m["time"]),
-					Cache:   fmt.Sprint(m["cache"]) == "true",
+					BotID:   anyStr(m["botId"]),
+					GroupID: anyStr(m["groupId"]),
+					UserID:  anyStr(m["userId"]),
+					Msg:     anyStr(m["msg"]),
+					Time:    anyStr(m["time"]),
+					Cache:   m["cache"] == true,
 				})
 			}
 		}
@@ -164,7 +162,7 @@ func (p *Plugin) registerRPC() {
 }
 
 func (p *Plugin) onMessage(ev *message.Event) {
-	if ev == nil || ev.PostType == message.PostMessageSent {
+	if ev == nil || ev.PostType == message.PostMessageSent || !p.rt.PluginEnabled("keyword") {
 		return
 	}
 	text := ev.Message.ToText()

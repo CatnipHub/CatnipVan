@@ -1,16 +1,15 @@
 package rpc
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net"
-	"os"
 	"sync"
+	"time"
 
-	"github.com/Van-Zone/CatnipVan/internal/config"
 	"github.com/Van-Zone/CatnipVan/internal/logx"
-	"github.com/Van-Zone/CatnipVan/internal/message"
 	"github.com/Van-Zone/CatnipVan/internal/runtime"
 )
 
@@ -26,16 +25,34 @@ type Response struct {
 	Error  string `json:"error,omitempty"`
 }
 
+// client wraps a connection with a write lock so that responses and pushed
+// events never interleave on the wire.
+type client struct {
+	conn net.Conn
+	wmu  sync.Mutex
+}
+
+func (c *client) writeLine(b []byte) error {
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	_ = c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	_, err := c.conn.Write(append(b, '\n'))
+	return err
+}
+
 type Server struct {
-	RT   *runtime.Runtime
-	Log  *logx.Logger
+	RT      *runtime.Runtime
+	Log     *logx.Logger
 	CfgPath string
-	mu   sync.Mutex
-	subs map[net.Conn]struct{}
+	mu      sync.Mutex
+	subs    map[*client]struct{}
+	started time.Time
 }
 
 func New(rt *runtime.Runtime, log *logx.Logger, cfgPath string) *Server {
-	return &Server{RT: rt, Log: log, CfgPath: cfgPath, subs: make(map[net.Conn]struct{})}
+	s := &Server{RT: rt, Log: log, CfgPath: cfgPath, subs: make(map[*client]struct{}), started: time.Now()}
+	registerCore()
+	return s
 }
 
 func (s *Server) ListenAndServe(ctx context.Context, listen string) error {
@@ -49,9 +66,9 @@ func (s *Server) ListenAndServe(ctx context.Context, listen string) error {
 	}()
 	s.Log.Info("rpc listening", map[string]any{"addr": listen})
 
-	// fan-out log entries
+	// fan-out log entries and message stream entries
 	go func() {
-		ch := s.Log.Subscribe(64)
+		ch := s.Log.Subscribe(256)
 		for {
 			select {
 			case <-ctx.Done():
@@ -61,8 +78,8 @@ func (s *Server) ListenAndServe(ctx context.Context, listen string) error {
 			}
 		}
 	}()
-	s.RT.Bus.On("*", func(ev *message.Event) {
-		s.broadcast(map[string]any{"method": "event.bot", "params": ev})
+	s.RT.Messages.OnEntry(func(e runtime.MsgEntry) {
+		s.broadcast(map[string]any{"method": "event.message", "params": e})
 	})
 
 	for {
@@ -75,97 +92,73 @@ func (s *Server) ListenAndServe(ctx context.Context, listen string) error {
 				return err
 			}
 		}
+		c := &client{conn: conn}
 		s.mu.Lock()
-		s.subs[conn] = struct{}{}
+		s.subs[c] = struct{}{}
 		s.mu.Unlock()
-		go s.serveConn(ctx, conn)
+		go s.serveConn(ctx, c)
 	}
 }
 
-func (s *Server) serveConn(ctx context.Context, conn net.Conn) {
+func (s *Server) serveConn(ctx context.Context, c *client) {
 	defer func() {
 		s.mu.Lock()
-		delete(s.subs, conn)
+		delete(s.subs, c)
 		s.mu.Unlock()
-		_ = conn.Close()
+		_ = c.conn.Close()
 	}()
-	dec := json.NewDecoder(conn)
-	enc := json.NewEncoder(conn)
+	r := bufio.NewReaderSize(c.conn, 1<<20)
+	dec := json.NewDecoder(r)
 	for {
 		var req Request
 		if err := dec.Decode(&req); err != nil {
 			return
 		}
-		res := s.handle(ctx, req)
-		_ = enc.Encode(res)
+		// Each request runs in its own goroutine: slow calls (AI, market
+		// install) must not block the rest of the GUI.
+		go func(req Request) {
+			res := s.handle(ctx, req)
+			if b, err := json.Marshal(res); err == nil {
+				_ = c.writeLine(b)
+			}
+		}(req)
 	}
 }
 
-func (s *Server) handle(ctx context.Context, req Request) Response {
-	switch req.Method {
-	case "ping":
-		return Response{ID: req.ID, Result: "pong"}
-	case "status":
-		return Response{ID: req.ID, Result: map[string]any{
-			"bots":          s.RT.ListBots(),
-			"adapterTypes":  s.RT.AdapterTypes(),
-			"logs":          s.Log.Recent(100),
-			"hostEnabled":   s.RT.Cfg.Host.Enable,
-			"keyword":       s.RT.Cfg.Keyword,
-			"txtlex":        s.RT.Cfg.TxtLex,
-		}}
-	case "config.get":
-		return Response{ID: req.ID, Result: s.RT.Cfg}
-	case "config.save":
-		raw, _ := json.Marshal(req.Params["config"])
-		tmp := s.CfgPath + ".tmp"
-		if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-			return Response{ID: req.ID, Error: err.Error()}
+func (s *Server) handle(ctx context.Context, req Request) (res Response) {
+	defer func() {
+		if r := recover(); r != nil {
+			res = Response{ID: req.ID, Error: fmt.Sprintf("internal error: %v", r)}
 		}
-		cfg, err := config.Load(tmp)
-		if err != nil {
-			return Response{ID: req.ID, Error: err.Error()}
-		}
-		if err := cfg.Save(s.CfgPath); err != nil {
-			return Response{ID: req.ID, Error: err.Error()}
-		}
-		_ = os.Remove(tmp)
-		return Response{ID: req.ID, Result: true}
-	case "bots.list":
-		return Response{ID: req.ID, Result: s.RT.ListBots()}
-	case "send":
-		botID, _ := req.Params["botId"].(string)
-		scene, _ := req.Params["scene"].(string)
-		id, _ := req.Params["id"].(string)
-		text, _ := req.Params["text"].(string)
-		ad, ok := s.RT.GetBot(botID)
-		if !ok {
-			return Response{ID: req.ID, Error: "bot not found"}
-		}
-		res, err := ad.SendUnified(ctx, message.SendTarget{Scene: scene, ID: id}, message.Normalize(text), message.SendOptions{})
-		if err != nil {
-			return Response{ID: req.ID, Error: err.Error()}
-		}
-		return Response{ID: req.ID, Result: res}
-	default:
-		// plugin-specific methods registered via handlers map extension point
-		if h, ok := methodHandlers[req.Method]; ok {
-			v, err := h(ctx, s, req.Params)
-			if err != nil {
-				return Response{ID: req.ID, Error: err.Error()}
-			}
-			return Response{ID: req.ID, Result: v}
-		}
+	}()
+	if req.Params == nil {
+		req.Params = map[string]any{}
+	}
+	hmu.RLock()
+	h, ok := methodHandlers[req.Method]
+	hmu.RUnlock()
+	if !ok {
 		return Response{ID: req.ID, Error: fmt.Sprintf("unknown method: %s", req.Method)}
 	}
+	v, err := h(ctx, s, req.Params)
+	if err != nil {
+		return Response{ID: req.ID, Error: err.Error()}
+	}
+	return Response{ID: req.ID, Result: v}
 }
 
 type Handler func(ctx context.Context, s *Server, params map[string]any) (any, error)
 
-var methodHandlers = map[string]Handler{}
+var (
+	hmu            sync.RWMutex
+	methodHandlers = map[string]Handler{}
+)
 
+// Register adds an RPC method (plugins call this from Start).
 func Register(method string, h Handler) {
+	hmu.Lock()
 	methodHandlers[method] = h
+	hmu.Unlock()
 }
 
 func (s *Server) broadcast(v any) {
@@ -173,11 +166,13 @@ func (s *Server) broadcast(v any) {
 	if err != nil {
 		return
 	}
-	data = append(data, '\n')
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	cs := make([]*client, 0, len(s.subs))
 	for c := range s.subs {
-		_, _ = c.Write(data)
+		cs = append(cs, c)
+	}
+	s.mu.Unlock()
+	for _, c := range cs {
+		_ = c.writeLine(append([]byte(nil), data...))
 	}
 }
-

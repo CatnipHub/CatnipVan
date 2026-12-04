@@ -183,7 +183,7 @@ func (a *Adapter) fetchWSInfo(ctx context.Context, liveStreamID string) (wsInfo,
 	defer res.Body.Close()
 	var out struct {
 		Data struct {
-			Token        string   `json:"token"`
+			Token         string   `json:"token"`
 			WebsocketURLs []string `json:"websocketUrls"`
 		} `json:"data"`
 	}

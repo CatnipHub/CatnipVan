@@ -4,10 +4,10 @@ import "github.com/Van-Zone/CatnipVan/internal/capability"
 
 // Segment is a normalized message part.
 type Segment struct {
-	Type         string                 `json:"type"`
-	Data         map[string]any         `json:"data"`
-	Capabilities []capability.Cap       `json:"capabilities,omitempty"`
-	Fallback     []Segment              `json:"fallback,omitempty"`
+	Type         string           `json:"type"`
+	Data         map[string]any   `json:"data"`
+	Capabilities []capability.Cap `json:"capabilities,omitempty"`
+	Fallback     []Segment        `json:"fallback,omitempty"`
 }
 
 type Chain []Segment

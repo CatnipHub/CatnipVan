@@ -57,7 +57,7 @@ func newSession(binary, dataRoot string, bind pluginBinding, ad adapter.Adapter,
 		inCh:     make(chan map[string]any, 32),
 		stopCh:   make(chan struct{}),
 		aiqq:     bind.QQ,
-		Plugin: manifestPlugin{File: filepath.Base(bind.DLL), Engine: bind.Engine, QQ: bind.QQ, Nick: bind.Nick, Data: bind.Data},
+		Plugin:   manifestPlugin{File: filepath.Base(bind.DLL), Engine: bind.Engine, QQ: bind.QQ, Nick: bind.Nick, Data: bind.Data},
 	}
 }
 

@@ -24,12 +24,12 @@ func init() {
 
 type Adapter struct {
 	adapter.Base
-	token      string
+	token       string
 	pollTimeout int
 	reconnDelay int
-	running    bool
-	lastUpdate int64
-	cancel     context.CancelFunc
+	running     bool
+	lastUpdate  int64
+	cancel      context.CancelFunc
 }
 
 func New(botID string, extra map[string]any) (adapter.Adapter, error) {

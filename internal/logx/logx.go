@@ -18,9 +18,9 @@ const (
 )
 
 type Entry struct {
-	Time    time.Time `json:"time"`
-	Level   Level     `json:"level"`
-	Message string    `json:"message"`
+	Time    time.Time      `json:"time"`
+	Level   Level          `json:"level"`
+	Message string         `json:"message"`
 	Fields  map[string]any `json:"fields,omitempty"`
 }
 

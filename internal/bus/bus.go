@@ -1,6 +1,7 @@
 package bus
 
 import (
+	"fmt"
 	"sync"
 
 	"github.com/Van-Zone/CatnipVan/internal/message"
@@ -14,6 +15,7 @@ type Bus struct {
 	handlers map[string][]Handler
 	all      []Handler
 	errors   int64
+	lastErr  string
 }
 
 func New() *Bus {
@@ -37,9 +39,10 @@ func (b *Bus) Emit(name string, ev *message.Event) {
 	b.mu.RUnlock()
 	run := func(h Handler) {
 		defer func() {
-			if recover() != nil {
+			if r := recover(); r != nil {
 				b.mu.Lock()
 				b.errors++
+				b.lastErr = fmt.Sprint(r)
 				b.mu.Unlock()
 			}
 		}()
@@ -57,4 +60,11 @@ func (b *Bus) ErrorCount() int64 {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	return b.errors
+}
+
+// LastError returns the text of the most recent recovered handler panic.
+func (b *Bus) LastError() string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.lastErr
 }

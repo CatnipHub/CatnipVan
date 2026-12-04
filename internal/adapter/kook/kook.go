@@ -37,13 +37,13 @@ type Adapter struct {
 	token       string
 	reconnDelay int
 
-	ws         *wsjson.Conn
-	stopped    bool
-	cancel     context.CancelFunc
-	sessionID  string
-	lastSn     int
-	hbCancel   context.CancelFunc
-	hbMu       sync.Mutex
+	ws        *wsjson.Conn
+	stopped   bool
+	cancel    context.CancelFunc
+	sessionID string
+	lastSn    int
+	hbCancel  context.CancelFunc
+	hbMu      sync.Mutex
 }
 
 func New(botID string, extra map[string]any) (adapter.Adapter, error) {

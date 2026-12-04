@@ -135,6 +135,9 @@ func (tr *taskRunner) cronLoop(ctx context.Context, spec string, item TaskConfig
 }
 
 func (tr *taskRunner) fire(ctx context.Context, item TaskConfig) {
+	if !tr.rt.PluginEnabled("keyword") {
+		return
+	}
 	ad, ok := tr.rt.GetBot(item.BotID)
 	if !ok {
 		return

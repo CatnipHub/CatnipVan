@@ -24,6 +24,13 @@ func NewManager(cfg config.HostConfig, dataDir string, log *logx.Logger) *Manage
 	return &Manager{cfg: cfg, dataDir: dataDir, log: log}
 }
 
+// SetEnable updates the effective enable flag used by Reload.
+func (m *Manager) SetEnable(on bool) {
+	m.mu.Lock()
+	m.cfg.Enable = on
+	m.mu.Unlock()
+}
+
 func (m *Manager) Reload(ctx context.Context, rt *runtime.Runtime) error {
 	m.Stop(ctx)
 	if !m.cfg.Enable {

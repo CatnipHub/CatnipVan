@@ -74,11 +74,11 @@ func convertBiliDanmaku(info []any, roomID int, a *Adapter) {
 		}
 	}
 	ev := &message.Event{
-		UserID:  fmt.Sprintf("%.0f", uid),
-		GroupID: fmt.Sprint(roomID),
-		Message: message.Chain{message.Text(content)},
-		Raw:     map[string]any{"info": info},
-		PostType: message.PostGroupMessage,
+		UserID:      fmt.Sprintf("%.0f", uid),
+		GroupID:     fmt.Sprint(roomID),
+		Message:     message.Chain{message.Text(content)},
+		Raw:         map[string]any{"info": info},
+		PostType:    message.PostGroupMessage,
 		MessageType: "group",
 	}
 	a.EmitEvent(ev.PostType, ev, a.ComputeCapabilities(ev))

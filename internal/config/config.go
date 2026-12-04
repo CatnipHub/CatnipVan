@@ -10,13 +10,28 @@ import (
 )
 
 type Config struct {
-	RPC      RPCConfig             `json:"rpc"`
-	Host     HostConfig            `json:"host"`
-	HotReload bool                 `json:"hotReload"`
-	Bots     []BotConfig           `json:"bots"`
-	Keyword  KeywordConfig         `json:"keyword"`
-	TxtLex   TxtLexConfig          `json:"txtlex"`
-	DataDir  string                `json:"dataDir"`
+	RPC       RPCConfig     `json:"rpc"`
+	Host      HostConfig    `json:"host"`
+	HotReload bool          `json:"hotReload"`
+	Bots      []BotConfig   `json:"bots"`
+	Keyword   KeywordConfig `json:"keyword"`
+	TxtLex    TxtLexConfig  `json:"txtlex"`
+	DataDir   string        `json:"dataDir"`
+	// Market sources (JSON catalog URLs); empty = not configured.
+	AdapterAPI string   `json:"adapterApi,omitempty"`
+	PluginAPI  string   `json:"pluginApi,omitempty"`
+	AI         AIConfig `json:"ai"`
+}
+
+// AIConfig configures the OpenAI-compatible endpoint used by the workshop's
+// "AI generate" feature. APIKey is never returned to the GUI.
+type AIConfig struct {
+	Enable      *bool  `json:"enable,omitempty"`
+	BaseURL     string `json:"baseUrl,omitempty"`
+	Model       string `json:"model,omitempty"`
+	APIKey      string `json:"apiKey,omitempty"`
+	MaxAttempts *int   `json:"maxAttempts,omitempty"`
+	TimeoutMs   int    `json:"timeoutMs,omitempty"`
 }
 
 type RPCConfig struct {
@@ -25,17 +40,17 @@ type RPCConfig struct {
 }
 
 type HostConfig struct {
-	Enable   bool   `json:"enable"`
-	Binary   string `json:"binary"` // path to catnipvan-host.exe
+	Enable    bool   `json:"enable"`
+	Binary    string `json:"binary"` // path to catnipvan-host.exe
 	PluginDir string `json:"pluginDir"`
 }
 
 type BotConfig struct {
-	BotID     string         `json:"botId"`
-	Type      string         `json:"type"`
-	Enable    bool           `json:"enable"`
-	IgnoreSelf bool          `json:"ignoreSelf"`
-	Extra     map[string]any `json:"-"`
+	BotID      string         `json:"botId"`
+	Type       string         `json:"type"`
+	Enable     bool           `json:"enable"`
+	IgnoreSelf bool           `json:"ignoreSelf"`
+	Extra      map[string]any `json:"-"`
 }
 
 type KeywordConfig struct {
@@ -140,6 +155,13 @@ func (c *Config) Save(path string) error {
 		"keyword":   c.Keyword,
 		"txtlex":    c.TxtLex,
 		"dataDir":   c.DataDir,
+		"ai":        c.AI,
+	}
+	if c.AdapterAPI != "" {
+		out["adapterApi"] = c.AdapterAPI
+	}
+	if c.PluginAPI != "" {
+		out["pluginApi"] = c.PluginAPI
 	}
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

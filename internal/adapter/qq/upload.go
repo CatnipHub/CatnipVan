@@ -230,9 +230,9 @@ func (a *Adapter) uploadMedia(ctx context.Context, targetType, targetOpenid, sou
 
 func (a *Adapter) uploadSmall(ctx context.Context, endpoint string, fileType int, fileName string, data []byte, urlFallback string) (string, error) {
 	body := map[string]any{
-		"file_type":     fileType,
-		"srv_send_msg":  false,
-		"file_name":     fileName,
+		"file_type":    fileType,
+		"srv_send_msg": false,
+		"file_name":    fileName,
 	}
 	if len(data) > 0 {
 		body["file_data"] = base64.StdEncoding.EncodeToString(data)
@@ -398,10 +398,10 @@ func (a *Adapter) uploadChunked(ctx context.Context, targetType, targetOpenid, f
 			return "", fmt.Errorf("qq: upload part http %d", putRes.StatusCode)
 		}
 		_, err = a.openapi(ctx, http.MethodPost, partFinishPath, map[string]any{
-			"upload_id":   uploadID,
-			"part_index":  idx,
-			"block_size":  length,
-			"md5":         hex.EncodeToString(partMD5[:]),
+			"upload_id":  uploadID,
+			"part_index": idx,
+			"block_size": length,
+			"md5":        hex.EncodeToString(partMD5[:]),
 		})
 		if err != nil {
 			return "", err

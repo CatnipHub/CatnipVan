@@ -23,14 +23,14 @@ func init() {
 }
 
 const (
-	qqOpDispatch   = 0
-	qqOpHeartbeat  = 1
-	qqOpIdentify   = 2
-	qqOpResume     = 6
-	qqOpReconnect  = 7
-	qqOpInvalid    = 9
-	qqOpHello      = 10
-	qqIntentGroup  = 1 << 25
+	qqOpDispatch     = 0
+	qqOpHeartbeat    = 1
+	qqOpIdentify     = 2
+	qqOpResume       = 6
+	qqOpReconnect    = 7
+	qqOpInvalid      = 9
+	qqOpHello        = 10
+	qqIntentGroup    = 1 << 25
 	qqIntentInteract = 1 << 26
 )
 
@@ -64,13 +64,13 @@ type Adapter struct {
 func New(botID string, extra map[string]any) (adapter.Adapter, error) {
 	intents := adapter.ExtraInt(extra, "intents", qqIntentGroup|qqIntentInteract)
 	a := &Adapter{
-		appID:       adapter.ExtraString(extra, "appId", ""),
-		botToken:    adapter.ExtraString(extra, "botToken", ""),
-		appSecret:   adapter.ExtraString(extra, "appSecret", ""),
-		intents:     intents,
-		msgSeq:           make(map[string]int),
-		reconnDelay:      adapter.ExtraInt(extra, "reconnectDelay", 5000),
-		streamSessions:   make(map[string]*streamSession),
+		appID:             adapter.ExtraString(extra, "appId", ""),
+		botToken:          adapter.ExtraString(extra, "botToken", ""),
+		appSecret:         adapter.ExtraString(extra, "appSecret", ""),
+		intents:           intents,
+		msgSeq:            make(map[string]int),
+		reconnDelay:       adapter.ExtraInt(extra, "reconnectDelay", 5000),
+		streamSessions:    make(map[string]*streamSession),
 		ackedInteractions: make(map[string]struct{}),
 	}
 	a.Init(botID, "qq-official")
@@ -238,9 +238,9 @@ func (a *Adapter) readLoop(ctx context.Context) {
 			_ = a.ws.WriteJSON(ctx, map[string]any{
 				"op": qqOpIdentify,
 				"d": map[string]any{
-					"token":    "QQBot " + a.accessToken,
-					"intents":  a.intents,
-					"shard":    []int{0, 1},
+					"token":      "QQBot " + a.accessToken,
+					"intents":    a.intents,
+					"shard":      []int{0, 1},
 					"properties": map[string]any{},
 				},
 			})

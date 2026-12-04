@@ -22,12 +22,12 @@ func init() {
 
 type Adapter struct {
 	adapter.Base
-	mode   string
-	host   string
-	port   int
-	path   string
-	token  string
-	extra  map[string]any
+	mode  string
+	host  string
+	port  int
+	path  string
+	token string
+	extra map[string]any
 
 	ws      *wsjson.Conn
 	httpSrv *http.Server

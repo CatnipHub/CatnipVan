@@ -14,8 +14,10 @@ extraResources:
     to: bin
     filter:
       - "**/*"
-  - from: resources/config.example.json
-    to: config.example.json
+  - from: ../LICENSE
+    to: LICENSE
+  - from: assets/icon.png
+    to: icon.png
 asar: true
 win:
   target:

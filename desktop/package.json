@@ -6,7 +6,7 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && tsc -p tsconfig.electron.json",
+    "build": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit && vite build",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "dist": "npm run build && electron-builder",
     "postinstall": "node scripts/copy-fonts.mjs"

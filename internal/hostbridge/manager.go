@@ -51,7 +51,7 @@ func (m *Manager) Reload(ctx context.Context, rt *runtime.Runtime) error {
 	}
 
 	var enabled []string
-	for _, b := range rt.Cfg.Bots {
+	for _, b := range rt.Snapshot().Bots {
 		if b.Enable {
 			enabled = append(enabled, b.BotID)
 		}

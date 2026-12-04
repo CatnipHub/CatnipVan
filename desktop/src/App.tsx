@@ -1,92 +1,80 @@
-import { useCallback, useEffect, useState } from "react";
 import { ActivityBar } from "@/components/ActivityBar";
-import { NavSidebar } from "@/components/NavSidebar";
 import { StatusBar } from "@/components/StatusBar";
 import { TitleBar } from "@/components/TitleBar";
-import { useConnectionStatus, rpc } from "@/hooks/useRpc";
-import type { BotInfo, NavSection } from "@/types/catnipvan";
-import { AdaptersView } from "@/views/AdaptersView";
+import { AppProvider, useApp } from "@/context/AppContext";
 import { BotsView } from "@/views/BotsView";
-import { HostPluginsView } from "@/views/HostPluginsView";
 import { KeywordView } from "@/views/KeywordView";
+import { LogsView } from "@/views/LogsView";
+import { MarketView } from "@/views/MarketView";
 import { MessagesView } from "@/views/MessagesView";
+import { OverviewView } from "@/views/OverviewView";
+import { PluginsView } from "@/views/PluginsView";
+import { SandboxView } from "@/views/SandboxView";
 import { SettingsView } from "@/views/SettingsView";
-import { TxtlexView } from "@/views/TxtlexView";
+import { WorkshopView } from "@/views/WorkshopView";
+import { Agreement } from "@/views/Agreement";
 
-function MainContent({ section }: { section: NavSection }) {
-  switch (section) {
-    case "messages":
-      return <MessagesView />;
-    case "bots":
-      return <BotsView />;
-    case "adapters":
-      return <AdaptersView />;
-    case "keyword":
-      return <KeywordView />;
-    case "txtlex":
-      return <TxtlexView />;
-    case "host":
-      return <HostPluginsView />;
-    case "settings":
-      return <SettingsView />;
-    default:
-      return null;
-  }
-}
-
-export default function App() {
-  const [section, setSection] = useState<NavSection>("messages");
-  const [bots, setBots] = useState<BotInfo[]>([]);
-  const [activeBotId, setActiveBotId] = useState<string | null>(null);
-  const { status, reconnect } = useConnectionStatus();
-  const [syncing, setSyncing] = useState(false);
-
-  const refreshBots = useCallback(async () => {
-    try {
-      const list = await rpc<BotInfo[]>("bots.list");
-      setBots(list);
-      if (!activeBotId && list[0]?.botId) setActiveBotId(String(list[0].botId));
-    } catch {
-      /* daemon offline */
+function Main() {
+  const { section, connection, settings, daemon } = useApp();
+  if (settings && settings.agreementVersion !== settings.requiredAgreement) return <Agreement />;
+  const view = (() => {
+    switch (section) {
+      case "overview":
+        return <OverviewView />;
+      case "messages":
+        return <MessagesView />;
+      case "logs":
+        return <LogsView />;
+      case "bots":
+        return <BotsView />;
+      case "plugins":
+        return <PluginsView />;
+      case "market":
+        return <MarketView />;
+      case "workshop":
+        return <WorkshopView />;
+      case "sandbox":
+        return <SandboxView />;
+      case "keyword":
+        return <KeywordView />;
+      case "settings":
+        return <SettingsView />;
     }
-  }, [activeBotId]);
-
-  useEffect(() => {
-    refreshBots();
-  }, [refreshBots, status]);
-
-  const onSync = async () => {
-    setSyncing(true);
-    try {
-      await rpc("ping");
-      await reconnect();
-      await refreshBots();
-    } catch {
-      await reconnect();
-    } finally {
-      setSyncing(false);
-    }
-  };
-
-  const showListLayout = section !== "host" && section !== "settings";
-
+  })();
+  const offline = connection !== "connected" && section !== "settings" && section !== "logs";
   return (
     <div className="app-shell">
       <TitleBar />
       <div className="app-body">
-        <ActivityBar bots={bots} activeBotId={activeBotId} onSelect={setActiveBotId} />
-        <NavSidebar section={section} onSection={setSection} />
-        <div style={{ flex: 1, display: "flex", minWidth: 0, minHeight: 0 }}>
-          {showListLayout ? <MainContent section={section} /> : <MainContent section={section} />}
+        <ActivityBar />
+        <div className="app-main">
+          {offline ? (
+            <div className="page">
+              <div className="page-body">
+                <div className="empty">
+                  <b>{connection === "connecting" ? "正在连接 catnipvand…" : "尚未连接到 catnipvand"}</b>
+                  <span>
+                    {daemon?.managed && !daemon.running
+                      ? "守护进程未运行，可在「设置 → 守护进程」中启动。"
+                      : "请确认守护进程正在运行，或在状态栏点击「重新连接」。"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            view
+          )}
         </div>
       </div>
-      <StatusBar
-        connection={status}
-        onSync={onSync}
-        syncing={syncing}
-        section={section}
-        onSection={setSection}
-      />
+      <StatusBar />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Main />
+    </AppProvider>
   );
 }

@@ -10,11 +10,41 @@
   --muted: #858585;
   --border: #3c3c3c;
   --titlebar-h: 30px;
-  --activity-w: 48px;
+  --activity-w: 58px;
   --nav-w: 220px;
   --list-w: 280px;
   --status-h: 22px;
   --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --ok: #89d185;
+  --warn: #dcb35a;
+  --err: #f48771;
+  --card: #2a2a2b;
+  --row-hover: rgba(255, 255, 255, 0.04);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f3f3f3;
+  --editor: #ffffff;
+  --sidebar: #ececec;
+  --sidebar-hover: #e0e0e2;
+  --text: #333333;
+  --text-bright: #111111;
+  --muted: #6e6e6e;
+  --border: #d4d4d4;
+  --card: #fafafa;
+  --row-hover: rgba(0, 0, 0, 0.04);
+  --ok: #2e7d32;
+  --warn: #9a6700;
+  --err: #c62828;
+  color-scheme: light;
+}
+
+[data-theme="light"] .title-bar,
+[data-theme="light"] .status-bar,
+[data-theme="light"] .bot-avatar.active,
+[data-theme="light"] .btn-primary {
+  color: #ffffff;
 }
 
 * {
@@ -139,8 +169,26 @@ textarea {
 .btn-primary {
   padding: 4px 12px;
   background: var(--accent);
-  color: var(--text-bright);
+  color: #fff;
   border: 1px solid var(--accent-dim);
+}
+
+.btn-primary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn-danger {
+  padding: 4px 12px;
+  border: 1px solid var(--err);
+  color: var(--err);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--err);
+  color: #fff;
 }
 
 .btn-primary:hover {
@@ -159,4 +207,18 @@ textarea {
 .mono {
   font-family: ui-monospace, "Cascadia Code", monospace;
   font-size: 12px;
+}
+.app-main {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.btn-primary,
+.btn-ghost,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

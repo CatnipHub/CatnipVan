@@ -2,7 +2,7 @@ import "./TitleBar.css";
 
 export function TitleBar() {
   return (
-    <header className="title-bar" data-tauri-drag-region>
+    <header className="title-bar">
       <span className="title-bar-brand">CatnipVan</span>
       <div className="title-bar-controls">
         <button type="button" className="win-btn" onClick={() => window.catnipvan.windowMinimize()} aria-label="Minimize">

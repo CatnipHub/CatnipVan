@@ -1,42 +1,24 @@
 import type { CSSProperties } from "react";
 
-import addSvg from "../../assets/icons/add.svg?raw";
-import botsSvg from "../../assets/icons/bots.svg?raw";
-import chatSvg from "../../assets/icons/chat.svg?raw";
-import deleteSvg from "../../assets/icons/delete.svg?raw";
-import descriptionSvg from "../../assets/icons/description.svg?raw";
-import extensionSvg from "../../assets/icons/extension.svg?raw";
-import folderSvg from "../../assets/icons/folder.svg?raw";
-import mailSvg from "../../assets/icons/mail.svg?raw";
-import menuBookSvg from "../../assets/icons/menu_book.svg?raw";
-import personSvg from "../../assets/icons/person.svg?raw";
-import playArrowSvg from "../../assets/icons/play_arrow.svg?raw";
-import searchSvg from "../../assets/icons/search.svg?raw";
-import settingsSvg from "../../assets/icons/settings.svg?raw";
-import smartToySvg from "../../assets/icons/smart_toy.svg?raw";
-import stopSvg from "../../assets/icons/stop.svg?raw";
-import syncSvg from "../../assets/icons/sync.svg?raw";
+// All icons are local SVG files under assets/icons (no network, no icon font).
+const modules = import.meta.glob("../../assets/icons/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
-const ICONS = {
-  mail: mailSvg,
-  person: personSvg,
-  settings: settingsSvg,
-  smart_toy: smartToySvg,
-  extension: extensionSvg,
-  menu_book: menuBookSvg,
-  description: descriptionSvg,
-  sync: syncSvg,
-  search: searchSvg,
-  add: addSvg,
-  delete: deleteSvg,
-  play_arrow: playArrowSvg,
-  stop: stopSvg,
-  chat: chatSvg,
-  bots: botsSvg,
-  folder: folderSvg,
-} as const;
+const ICONS: Record<string, string> = {};
+for (const [path, svg] of Object.entries(modules)) {
+  const name = path.split("/").pop()!.replace(/\.svg$/, "");
+  ICONS[name] = svg;
+}
 
-export type IconName = keyof typeof ICONS;
+export type IconName =
+  | "add" | "bots" | "chat" | "delete" | "description" | "extension" | "folder" | "mail"
+  | "menu_book" | "person" | "play_arrow" | "search" | "settings" | "smart_toy" | "stop" | "sync"
+  | "dashboard" | "list" | "store" | "edit" | "forum" | "check" | "close" | "copy" | "download"
+  | "history" | "sparkle" | "warning" | "info" | "tag" | "database" | "schedule" | "restart"
+  | "save" | "send" | "qr" | "external";
 
 type Props = {
   name: IconName;
@@ -47,10 +29,10 @@ type Props = {
 };
 
 export function Icon({ name, size = 18, className, style, title }: Props) {
-  const svg = ICONS[name];
+  const svg = ICONS[name] ?? "";
   const sized = svg.replace(
     "<svg ",
-    `<svg width="${size}" height="${size}" aria-hidden="${title ? "false" : "true"}" `
+    `<svg width="${size}" height="${size}" aria-hidden="${title ? "false" : "true"}" `,
   );
   return (
     <span

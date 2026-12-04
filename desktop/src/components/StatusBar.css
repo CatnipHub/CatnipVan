@@ -69,3 +69,15 @@
   opacity: 0.6;
   cursor: default;
 }
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+}
+
+.status-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -1,107 +1,111 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ListPane, type ListPaneItem } from "@/components/ListPane";
-import { useRpcPush, rpc } from "@/hooks/useRpc";
-import type { BotEvent, LogEntry, RpcPushPayload } from "@/types/catnipvan";
+import { useMemo, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { ListPane } from "@/components/ListPane";
+import { Card, Empty, PageHead, SegmentView } from "@/components/ui";
+import { useApp } from "@/context/AppContext";
+import type { MsgEntry } from "@/types/catnipvan";
 
-type Line = {
-  id: string;
-  kind: "log" | "bot";
-  title: string;
-  body: string;
-  raw: unknown;
+const TYPE_LABEL: Record<string, string> = {
+  group_message: "群消息",
+  private_message: "私聊",
+  message_sent: "已发送",
+  notice: "通知",
 };
 
-function formatLog(e: LogEntry): Line {
-  const msg = String(e.msg ?? e.message ?? JSON.stringify(e));
-  const lvl = e.level ? `[${e.level}] ` : "";
-  return {
-    id: `log-${msg}-${Math.random()}`,
-    kind: "log",
-    title: `${lvl}${msg}`.slice(0, 120),
-    body: JSON.stringify(e, null, 2),
-    raw: e,
-  };
-}
-
-function formatBot(e: BotEvent): Line {
-  const title = `${e.postType ?? "event"} · ${e.botId ?? ""} · ${e.rawText ?? ""}`.slice(0, 120);
-  return {
-    id: `bot-${e.traceId ?? e.messageId ?? Math.random()}`,
-    kind: "bot",
-    title,
-    body: JSON.stringify(e, null, 2),
-    raw: e,
-  };
+function when(t: number) {
+  return new Date(t * 1000).toLocaleString();
 }
 
 export function MessagesView() {
-  const [lines, setLines] = useState<Line[]>([]);
-  const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { messages } = useApp();
+  const [q, setQ] = useState("");
+  const [bot, setBot] = useState("");
+  const [dir, setDir] = useState("");
+  const [sel, setSel] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const status = await rpc<{ logs?: LogEntry[] }>("status");
-      const initial = (status.logs ?? []).map(formatLog).reverse();
-      setLines((prev) => [...initial, ...prev].slice(-500));
-    } catch {
-      /* offline */
-    }
-  }, []);
+  const bots = useMemo(() => Array.from(new Set(messages.map((m) => m.botId))), [messages]);
+  const rows = useMemo(() => {
+    const n = q.trim().toLowerCase();
+    return messages
+      .filter((m) => (!bot || m.botId === bot) && (!dir || m.direction === dir))
+      .filter((m) => !n || `${m.content} ${m.userId} ${m.groupId ?? ""}`.toLowerCase().includes(n))
+      .slice()
+      .reverse();
+  }, [messages, q, bot, dir]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useRpcPush(
-    useCallback((p: RpcPushPayload) => {
-      if (p.method === "event.log") {
-        setLines((prev) => [...prev, formatLog(p.params as LogEntry)].slice(-500));
-      }
-      if (p.method === "event.bot") {
-        setLines((prev) => [...prev, formatBot(p.params as BotEvent)].slice(-500));
-      }
-    }, [])
-  );
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return lines;
-    return lines.filter((l) => l.title.toLowerCase().includes(q) || l.body.toLowerCase().includes(q));
-  }, [lines, search]);
-
-  const items: ListPaneItem[] = filtered.map((l) => ({
-    id: l.id,
-    title: l.title,
-    subtitle: l.kind === "log" ? "log" : "bot",
-  }));
-
-  const selected = filtered.find((l) => l.id === selectedId) ?? filtered[filtered.length - 1] ?? null;
-
-  useEffect(() => {
-    if (!selectedId && filtered.length) setSelectedId(filtered[filtered.length - 1].id);
-  }, [filtered, selectedId]);
+  const current: MsgEntry | undefined = rows.find((m) => m.id === sel) ?? rows[0];
 
   return (
-    <>
+    <div className="split">
       <ListPane
-        search={search}
-        onSearch={setSearch}
-        placeholder="搜索消息 / 日志"
-        items={items}
-        selectedId={selected?.id ?? null}
-        onSelect={setSelectedId}
+        search={q}
+        onSearch={setQ}
+        placeholder="搜索消息 / QQ / 群号…"
+        selectedId={current ? String(current.id) : null}
+        onSelect={(id) => setSel(Number(id))}
+        items={rows.map((m) => ({
+          id: String(m.id),
+          title: `${m.direction === "out" ? "→" : "←"} ${m.content.slice(0, 40) || "（空）"}`,
+          subtitle: `${new Date(m.time * 1000).toTimeString().slice(0, 8)} · ${m.botId} · ${m.groupId ? "群 " + m.groupId : m.userId}`,
+        }))}
+        toolbar={
+          <div className="row" style={{ padding: "0 8px 6px" }}>
+            <select value={bot} onChange={(e) => setBot(e.target.value)} aria-label="机器人">
+              <option value="">全部机器人</option>
+              {bots.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+            <select value={dir} onChange={(e) => setDir(e.target.value)} aria-label="方向">
+              <option value="">全部方向</option>
+              <option value="in">仅接收</option>
+              <option value="out">仅发送</option>
+            </select>
+          </div>
+        }
       />
-      <div className="editor-pane">
-        <div className="panel-title">消息详情</div>
-        <div className="detail-scroll">
-          {selected ? (
-            <pre className="mono">{selected.body}</pre>
+      <div className="page">
+        <PageHead title="消息流" sub={`内存中保留最近 ${messages.length} 条（上限 500）`} />
+        <div className="page-body">
+          {!current ? (
+            <Empty title="暂无消息" hint="机器人收发消息后会实时显示在这里。" />
           ) : (
-            <p className="muted">等待 catnipvand 推送 event.log / event.bot…</p>
+            <div className="grid">
+              <Card title="消息内容">
+                <SegmentView segments={current.segments} />
+              </Card>
+              <Card
+                title="详情"
+                actions={
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => void window.catnipvan.app.copy(JSON.stringify(current, null, 2))}
+                  >
+                    <Icon name="copy" size={14} /> 复制 JSON
+                  </button>
+                }
+              >
+                <table className="t">
+                  <tbody>
+                    <tr><td className="muted">时间</td><td>{when(current.time)}</td></tr>
+                    <tr><td className="muted">机器人</td><td>{current.botId}</td></tr>
+                    <tr><td className="muted">类型</td><td>{TYPE_LABEL[current.type] ?? current.type}</td></tr>
+                    <tr><td className="muted">方向</td><td>{current.direction === "out" ? "发送" : "接收"}</td></tr>
+                    <tr><td className="muted">用户</td><td>{current.userId || "-"}</td></tr>
+                    {current.groupId ? <tr><td className="muted">群</td><td>{current.groupId}</td></tr> : null}
+                  </tbody>
+                </table>
+              </Card>
+              {current.raw !== undefined ? (
+                <Card title="原始数据">
+                  <pre className="code">{JSON.stringify(current.raw, null, 2)}</pre>
+                </Card>
+              ) : null}
+            </div>
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }
